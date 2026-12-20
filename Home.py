@@ -1,4 +1,3 @@
-
 import streamlit as st
 import streamlit_authenticator as stauth
 import yaml
@@ -181,7 +180,7 @@ st.markdown(
 
     /* Buttons */
 
-    div.stButton > button,
+    [data-testid="stButton"] button,
     div.stDownloadButton > button {{
         background: {ACCENT};
         color: white !important;
@@ -290,195 +289,567 @@ except Exception as error:
 
 if not st.session_state.get("authentication_status"):
 
-    # Keep the login screen clean: hide the dashboard sidebar/navigation.
-    st.markdown(
-        """
-        <style>
-        [data-testid="stSidebar"] {display: none !important;}
-        [data-testid="collapsedControl"] {display: none !important;}
-        [data-testid="stHeader"] {background: transparent;}
-        .block-container {
-            max-width: 1120px !important;
-            padding-top: 1.2rem !important;
-            padding-bottom: 1.2rem !important;
-        }
-        .login-shell {
-            display: flex;
-            width: 100%;
-            min-height: 540px;
-            overflow: hidden;
-            border: 1px solid #d6dfef;
-            border-radius: 18px;
-            background: #f7f9ff;
-            box-shadow: 0 12px 35px rgba(18, 45, 91, 0.14);
-        }
-        .login-brand {
-            width: 48%;
-            min-height: 540px;
-            padding: 48px 42px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            color: #ffffff;
-            background:
-                linear-gradient(145deg, rgba(10, 42, 103, .94), rgba(23, 77, 158, .96)),
-                radial-gradient(circle at 20% 20%, #5d8bd8, #102c67);
-            position: relative;
-            box-sizing: border-box;
-        }
-        .login-brand:after {
-            content: "";
-            position: absolute;
-            right: -55px;
-            top: -35px;
-            width: 110px;
-            height: 620px;
-            border-radius: 50%;
-            background: #f7f9ff;
-            opacity: .98;
-        }
-        .brand-symbol {
-            width: 145px;
-            height: 145px;
-            border: 4px solid rgba(190, 220, 255, .9);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 76px;
-            margin-bottom: 30px;
-            color: #d9eaff;
-            background: rgba(255,255,255,.07);
-        }
-        .brand-title {
-            font-size: 29px;
-            line-height: 1.2;
-            font-weight: 750;
-            max-width: 390px;
-            margin: 0 0 14px 0;
-            color: #ffffff;
-        }
-        .brand-tagline {
-            font-size: 15px;
-            font-style: italic;
-            color: #e0ebff;
-            border-top: 1px solid rgba(255,255,255,.45);
-            padding-top: 14px;
-            max-width: 330px;
-        }
-        .login-right {
-            width: 52%;
-            padding: 42px 58px 34px 35px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            box-sizing: border-box;
-            color: #14213d;
-            background: #f7f9ff;
-        }
-        .login-emblem {
-            text-align: center;
-            font-size: 43px;
-            line-height: 1.1;
-            margin-bottom: 12px;
-        }
-        .login-heading {
-            text-align: center;
-            color: #111b34;
-            font-size: 25px;
-            font-weight: 750;
-            margin: 0 0 5px 0;
-        }
-        .login-subheading {
-            text-align: center;
-            color: #65718a;
-            font-size: 13px;
-            margin: 0 0 25px 0;
-        }
-        div[data-testid="stTextInput"] label {
-            color: #34415b !important;
-            font-weight: 600 !important;
-        }
-        div[data-testid="stTextInput"] input {
-            background: #ffffff !important;
-            color: #17233d !important;
-            border: 1px solid #cbd5e5 !important;
-            border-radius: 9px !important;
-            min-height: 43px !important;
-        }
-        div[data-testid="stButton"] button {
-            width: 100%;
-            min-height: 43px;
-            background: #174fa8 !important;
-            color: #ffffff !important;
-            border: none !important;
-            border-radius: 8px !important;
-            font-weight: 700 !important;
-        }
-        div[data-testid="stFormSubmitButton"] button {
-            width: 100%;
-            min-height: 43px;
-            background: #174fa8 !important;
-            color: #ffffff !important;
-            border: none !important;
-            border-radius: 8px !important;
-            font-weight: 700 !important;
-        }
-        @media (max-width: 760px) {
-            .login-shell {display: block; min-height: auto;}
-            .login-brand, .login-right {width: 100%; min-height: auto;}
-            .login-brand {padding: 32px 25px;}
-            .login-brand:after {display: none;}
-            .brand-symbol {width: 100px; height: 100px; font-size: 54px;}
-            .brand-title {font-size: 24px;}
-            .login-right {padding: 32px 24px;}
-        }
-        </style>
-        """,
-        unsafe_allow_html=True
+    # Login page matching the supplied reference design.
+    # streamlit_authenticator still performs the real credential validation.
+    import base64
+    import os
+    import streamlit.components.v1 as components
+
+    def svg_uri(svg: str) -> str:
+        return "data:image/svg+xml;base64," + base64.b64encode(
+            svg.encode("utf-8")
+        ).decode("ascii")
+
+    # ---------- Emblem (uses your real image if you add one) ----------
+    # Put the Government of India emblem at one of these paths for the exact look.
+    EMBLEM_FILES = [
+        "assets/emblem.png", "assets/emblem.jpg",
+        "emblem.png", "emblem.jpg", "static/emblem.png",
+    ]
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    emblem_src = None
+    for rel in EMBLEM_FILES:
+        path = os.path.join(base_dir, rel)
+        if os.path.exists(path):
+            mime = "image/jpeg" if path.endswith(".jpg") else "image/png"
+            with open(path, "rb") as f:
+                emblem_src = (
+                    f"data:{mime};base64,"
+                    + base64.b64encode(f.read()).decode("ascii")
+                )
+            break
+
+    if emblem_src is None:
+        # Fallback: simple stylised emblem drawn in SVG
+        emblem_src = svg_uri("""
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 84">
+          <g fill="#6b6f7a">
+            <ellipse cx="19" cy="22" rx="9" ry="12"/>
+            <ellipse cx="45" cy="22" rx="9" ry="12"/>
+            <ellipse cx="32" cy="20" rx="10" ry="14"/>
+            <circle cx="19" cy="9" r="5"/>
+            <circle cx="45" cy="9" r="5"/>
+            <circle cx="32" cy="5" r="6"/>
+            <rect x="8" y="35" width="48" height="15" rx="2"/>
+            <path d="M6 52 Q32 45 58 52 Q52 66 32 68 Q12 66 6 52 Z"/>
+          </g>
+          <circle cx="32" cy="42.5" r="5.5" fill="none" stroke="#fff" stroke-width="1.2"/>
+          <path d="M32 37v11M26.5 42.5h11M28 38.6l8 7.8M36 38.6l-8 7.8"
+                stroke="#fff" stroke-width=".7"/>
+          <text x="32" y="80" text-anchor="middle" font-size="7"
+                fill="#6b6f7a" font-family="Arial">सत्यमेव जयते</text>
+        </svg>""")
+
+    # ---------- Magnifier + person + scan frame (left panel) ----------
+    ICON_URI = svg_uri("""
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+      <defs>
+        <clipPath id="lens"><circle cx="90" cy="90" r="54"/></clipPath>
+        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#5f92e0" stop-opacity=".55"/>
+          <stop offset="1" stop-color="#2a5fb8" stop-opacity=".35"/>
+        </linearGradient>
+      </defs>
+      <g fill="none" stroke="#8fb5ee" stroke-width="3" stroke-linecap="square">
+        <path d="M10 46V10h36"/><path d="M154 10h36v36"/>
+        <path d="M10 154v36h36"/><path d="M154 190h36v-36"/>
+      </g>
+      <circle cx="90" cy="90" r="54" fill="url(#lg)"/>
+      <g clip-path="url(#lens)" fill="#9cc2f4">
+        <circle cx="90" cy="72" r="19"/>
+        <path d="M44 150c0-30 20-44 46-44s46 14 46 44z"/>
+      </g>
+      <circle cx="90" cy="90" r="54" fill="none" stroke="#b4d3f8" stroke-width="8"/>
+      <line x1="131" y1="131" x2="172" y2="172" stroke="#b4d3f8"
+            stroke-width="15" stroke-linecap="round"/>
+    </svg>""")
+
+    # ---------- Curved divider between the two panels ----------
+    CURVE_URI = svg_uri("""
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 600"
+         preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="band" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#3567c0"/>
+          <stop offset=".55" stop-color="#8fb0e6"/>
+          <stop offset="1" stop-color="#dfe8f8"/>
+        </linearGradient>
+      </defs>
+      <path d="M72 0C30 160 16 420 38 600H90V0Z" fill="url(#band)"/>
+      <path d="M90 0V600H66C48 430 62 170 90 0Z" fill="#f7f9fe"/>
+    </svg>""")
+
+    # ---------- Light skyline at the bottom of the right panel ----------
+    SKYLINE_URI = svg_uri("""
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 90">
+      <g fill="#d3def2">
+        <rect x="0" y="70" width="600" height="20"/>
+        <rect x="14" y="56" width="22" height="16"/>
+        <rect x="40" y="48" width="18" height="24"/>
+        <path d="M66 72V58A15 15 0 0 1 96 58V72Z"/>
+        <rect x="80" y="34" width="2" height="12"/>
+        <rect x="108" y="42" width="7" height="30"/>
+        <path d="M107 42l4.5-9 4.5 9Z"/>
+        <rect x="130" y="52" width="40" height="20"/>
+        <rect x="180" y="58" width="30" height="14"/>
+        <rect x="236" y="54" width="128" height="18"/>
+        <path d="M270 54V48A30 30 0 0 1 330 48V54Z"/>
+        <rect x="299" y="12" width="2" height="8"/>
+        <path d="M244 54A10 10 0 0 1 264 54Z"/>
+        <path d="M336 54A10 10 0 0 1 356 54Z"/>
+        <rect x="278" y="54" width="3" height="18" fill="#c3d2ec"/>
+        <rect x="290" y="54" width="3" height="18" fill="#c3d2ec"/>
+        <rect x="307" y="54" width="3" height="18" fill="#c3d2ec"/>
+        <rect x="319" y="54" width="3" height="18" fill="#c3d2ec"/>
+        <path fill-rule="evenodd"
+              d="M404 72V38H452V72Z M418 72V52A10 10 0 0 1 438 52V72Z"/>
+        <rect x="478" y="44" width="10" height="28"/>
+        <path d="M477 44l6-10 6 10Z"/>
+        <path d="M500 72V60A14 14 0 0 1 528 60V72Z"/>
+        <rect x="540" y="50" width="24" height="22"/>
+        <rect x="570" y="58" width="22" height="14"/>
+      </g>
+    </svg>""")
+
+    USER_ICON = svg_uri("""
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#3f5179">
+      <circle cx="12" cy="8" r="4.2"/>
+      <path d="M4 21c0-4.6 3.6-7.2 8-7.2s8 2.6 8 7.2z"/>
+    </svg>""")
+
+    LOCK_ICON = svg_uri("""
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+      <rect x="4.5" y="10.5" width="15" height="10.5" rx="2.2" fill="#3f5179"/>
+      <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none"
+            stroke="#3f5179" stroke-width="2.2"/>
+    </svg>""")
+
+    USER_ICON_F = USER_ICON.replace(
+        "data:image/svg+xml;base64,", ""
+    )
+    USER_ICON_F = svg_uri(base64.b64decode(USER_ICON_F).decode().replace("#3f5179", "#2457b3"))
+    LOCK_ICON_F = svg_uri(base64.b64decode(LOCK_ICON.replace(
+        "data:image/svg+xml;base64,", "")).decode().replace("#3f5179", "#2457b3"))
+
+    def _badge(inner):
+        return svg_uri(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+            'stroke="#2457b3" stroke-width="2" stroke-linecap="round" '
+            'stroke-linejoin="round">' + inner + '</svg>'
+        )
+    BADGE_LOCK = _badge('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')
+    BADGE_SHIELD = _badge('<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>')
+    BADGE_CLOCK = _badge('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')
+
+    W_SEL = (
+        ':is(div[data-testid="stVerticalBlockBorderWrapper"]:has(.login-right-marker), '
+        'div[data-testid="stLayoutWrapper"]:has(> div[data-testid="stVerticalBlock"] '
+        '> div[data-testid="stElementContainer"] .login-right-marker))'
     )
 
-    left_col, right_col = st.columns([1, 1], gap="small")
+    login_css = """
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
+    :root { --card-h: clamp(540px, calc(100vh - 80px), 780px); }
+    [data-testid="stSidebar"],
+    [data-testid="collapsedControl"],
+    [data-testid="stHeader"],
+    [data-testid="stToolbar"],
+    [data-testid="stDecoration"],
+    .stAppDeployButton { display: none !important; }
+    [data-testid="stAppViewContainer"] {
+        background:
+            radial-gradient(circle at 12% 18%, #d6e3fa 0, transparent 38%),
+            radial-gradient(circle at 88% 85%, #d3e0f7 0, transparent 40%),
+            radial-gradient(rgba(36,87,179,.07) 1px, transparent 1px),
+            #edf2f9 !important;
+        background-size: auto, auto, 22px 22px, auto !important;
+    }
+    html, body, [data-testid="stAppViewContainer"],
+    [data-testid="stMain"], section.main { overflow: hidden !important; }
+    .block-container {
+        max-width: 1180px !important;
+        padding: max(6px, calc((100vh - var(--card-h)) / 2 - 32px)) 24px 0 !important;
+    }
+    /* invisible helper iframe must not take any space */
+    div[data-testid="stElementContainer"]:has(iframe[height="0"]) {
+        position: absolute; height: 0; overflow: hidden; opacity: 0;
+    }
+
+    /* One joined card: remove the gap between the two columns */
+    div[data-testid="stHorizontalBlock"] { gap: 0 !important; }
+
+    /* ---------------- LEFT PANEL ---------------- */
+    .lp {
+        position: relative;
+        height: var(--card-h);
+        box-sizing: border-box;
+        border-radius: 20px 0 0 20px;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        font-family: 'Inter', 'Segoe UI', sans-serif;
+        background:
+            linear-gradient(160deg, rgba(12,44,110,.80) 0%, rgba(9,38,100,.92) 55%, rgba(8,30,84,.97) 100%),
+            radial-gradient(circle at 50% 32%, rgba(255,255,255,.55) 0 8px, transparent 9px),
+            radial-gradient(ellipse at 50% 108%, rgba(255,255,255,.45) 0 14px, transparent 15px),
+            radial-gradient(circle at 50% 32%, rgba(255,255,255,.35) 0 6px, transparent 7px),
+            #14418f;
+        background-size: 100% 100%, 46px 54px, 46px 54px, 62px 70px, auto;
+        background-position: 0 0, 0 0, 0 0, 20px 26px, 0 0;
+        box-shadow: 0 10px 30px rgba(20,55,105,.15);
+    }
+    .lp-curve {
+        position: absolute; top: 0; right: -1px; bottom: 0; width: 90px;
+        background: url("__CURVE__") no-repeat;
+        background-size: 100% 100%;
+        z-index: 2;
+    }
+    .lp-content { position: relative; z-index: 3; padding: 0 80px 0 52px; }
+    .lp-icon { width: 190px; height: 190px; display: block; margin: 0 0 26px 14px; }
+    .lp-title {
+        color: #fff; font-size: 36px; line-height: 1.16;
+        font-weight: 800; letter-spacing: -.4px; margin: 0 0 14px;
+    }
+    .lp-bar { width: 66px; height: 3px; background: #f28c28; border-radius: 2px; margin-bottom: 16px; }
+    .lp-tag { color: #d6e5ff; font-size: 17px; font-style: italic; font-weight: 400; }
+
+    /* ---------------- RIGHT PANEL ---------------- */
+    __W__ {
+        height: var(--card-h);
+        box-sizing: border-box;
+        padding: 24px clamp(40px, 10%, 120px) 70px !important;
+        border: 0 !important;
+        border-radius: 0 20px 20px 0 !important;
+        background-color: #f7f9fe !important;
+        background-image: url("__SKYLINE__") !important;
+        background-repeat: no-repeat !important;
+        background-position: center bottom !important;
+        background-size: 100% auto !important;
+        box-shadow: 0 10px 30px rgba(20,55,105,.12);
+        overflow: hidden;
+        font-family: 'Inter', 'Segoe UI', sans-serif;
+    }
+    __W__
+        div[data-testid="stVerticalBlock"] { gap: .85rem; }
+
+    .login-head { text-align: center; }
+    .login-emblem { height: 74px; margin-bottom: 14px; }
+    .login-title {
+        color: #0f1b3d; font-size: 28px; font-weight: 800;
+        line-height: 1.2; margin: 0 0 6px;
+    }
+    .login-sub { color: #46526d; font-size: 15px; margin: 0 0 8px; }
+
+    /* Form: no card/border/title/labels */
+    [data-testid="stForm"] {
+        border: 0 !important; padding: 0 !important; background: transparent !important;
+    }
+    [data-testid="stForm"] h1, [data-testid="stForm"] h2,
+    [data-testid="stForm"] h3, [data-testid="stForm"] h4 { display: none !important; }
+    [data-testid="stForm"] label,
+    [data-testid="stForm"] [data-testid="stWidgetLabel"] {
+        position: absolute !important; width: 1px; height: 1px;
+        overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+    }
+    [data-testid="InputInstructions"] { display: none !important; }
+
+    /* Input boxes */
+    [data-testid="stForm"] div[data-baseweb="input"] {
+        height: 48px; background: #fff !important;
+        border: 1px solid #d3dbe9 !important; border-radius: 10px !important;
+        box-shadow: 0 1px 2px rgba(20,40,90,.04);
+    }
+    [data-testid="stForm"] div[data-baseweb="input"]:focus-within {
+        border-color: #2457b3 !important;
+        box-shadow: 0 0 0 3px rgba(36,87,179,.14) !important;
+    }
+    [data-testid="stForm"] input {
+        height: 46px !important;
+        background-color: transparent !important;
+        background-repeat: no-repeat !important;
+        background-position: 15px center !important;
+        background-size: 21px 21px !important;
+        padding: 0 12px 0 46px !important;
+        color: #17233d !important; font-size: 16px !important;
+        font-family: 'Inter', 'Segoe UI', sans-serif !important;
+    }
+    [data-testid="stForm"] input::placeholder { color: #66748f !important; opacity: 1 !important; }
+    [data-testid="stForm"] input[type="text"],
+    [data-testid="stForm"] input[aria-label="Username"] {
+        background-image: url("__USER__") !important;
+    }
+    [data-testid="stForm"] input[type="password"],
+    [data-testid="stForm"] input[aria-label="Password"] {
+        background-image: url("__LOCK__") !important;
+    }
+    [data-testid="stForm"] div[data-baseweb="input"] > div:last-child,
+    [data-testid="stForm"] div[data-baseweb="input"] button {
+        background: transparent !important; color: #3f5179 !important;
+    }
+    [data-testid="stForm"] div[data-baseweb="input"] svg { fill: #3f5179 !important; }
+
+    /* Login button */
+    div[data-testid="stFormSubmitButton"] { margin-top: 4px; width: 100% !important; }
+    div[data-testid="stFormSubmitButton"] button p {
+        font-size: 17px !important; font-weight: 700 !important; color: #fff !important;
+    }
+    [data-testid="stForm"] div[data-baseweb="base-input"] { background: transparent !important; }
+    .login-head, .login-head * { font-family: 'Inter', 'Segoe UI', sans-serif !important; }
+    div[data-testid="stFormSubmitButton"] button {
+        width: 100% !important; height: 48px !important; min-height: 48px !important;
+        background: #2457b3 !important; color: #fff !important;
+        border: 0 !important; border-radius: 10px !important;
+        font-size: 17px !important; font-weight: 700 !important;
+        letter-spacing: .2px;
+        transition: filter .18s ease, box-shadow .18s ease, transform .18s ease;
+    }
+    div[data-testid="stFormSubmitButton"] button:hover {
+        filter: brightness(1.08); transform: translateY(-1px);
+        box-shadow: 0 6px 14px rgba(36,87,179,.28);
+    }
+
+    /* "Forgot Password?" link-style button */
+    __W__ [data-testid="stButton"] {
+        text-align: center;
+    }
+    __W__ [data-testid="stButton"] button {
+        background: transparent !important; border: 0 !important;
+        box-shadow: none !important; padding: 0 !important; min-height: 0 !important;
+        color: #2457b3 !important; font-size: 15px !important; font-weight: 500 !important;
+    }
+    __W__ [data-testid="stButton"] button:hover {
+        text-decoration: underline; background: transparent !important;
+    }
+    __W__ [data-testid="stButton"] button p {
+        color: #2457b3 !important; font-size: 15px !important; font-weight: 500 !important;
+    }
+    div[data-testid="stAlert"] { border-radius: 10px !important; font-size: 13px !important; }
+
+
+    /* ---------- Interactive typing behaviour ---------- */
+    [data-testid="stForm"] div[data-baseweb="base-input"] { background: transparent !important; }
+    [data-testid="stForm"] input {
+        caret-color: #2457b3 !important;
+        transition: background-image .15s ease;
+    }
+    [data-testid="stForm"] input::placeholder { transition: opacity .15s ease, color .15s ease; }
+    /* hint text vanishes as soon as the field is clicked; only the blinking cursor remains */
+    [data-testid="stForm"] input:focus::placeholder { color: transparent !important; opacity: 0 !important; }
+    [data-testid="stForm"] input[aria-label="Username"]:focus { background-image: url("__USER_F__") !important; }
+    [data-testid="stForm"] input[aria-label="Password"]:focus { background-image: url("__LOCK_F__") !important; }
+    [data-testid="stForm"] div[data-baseweb="input"]:hover { border-color: #9db6e3 !important; }
+
+    /* Full-width Login button + text size */
+    div[data-testid="stFormSubmitButton"] { width: 100% !important; }
+    div[data-testid="stFormSubmitButton"] button p,
+    div[data-testid="stFormSubmitButton"] button div { font-size: 17px !important; font-weight: 700 !important; color: #fff !important; }
+    .login-head, .login-head * { font-family: 'Inter', 'Segoe UI', sans-serif !important; }
+    __W__ [data-testid="stButton"] button p { font-size: 15px !important; font-weight: 500 !important; color: #2457b3 !important; }
+
+
+    /* ---------- Streamlit-version-proof fixes ---------- */
+    __W__ > div[data-testid="stVerticalBlock"] {
+        border: 0 !important; padding: 0 !important;
+        background: transparent !important; height: 100% !important;
+        justify-content: center;
+    }
+    [data-testid="stForm"] [data-testid="stTextInputRootElement"] {
+        height: 48px; background: #fff !important;
+        border: 1px solid #d3dbe9 !important; border-radius: 10px !important;
+        box-shadow: 0 1px 2px rgba(20,40,90,.04);
+        transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    [data-testid="stForm"] [data-testid="stTextInputRootElement"]:hover {
+        border-color: #9db6e3 !important;
+    }
+    [data-testid="stForm"] [data-testid="stTextInputRootElement"]:focus-within {
+        border-color: #2457b3 !important;
+        box-shadow: 0 0 0 3px rgba(36,87,179,.16) !important;
+    }
+    [data-testid="stForm"] [data-testid="stTextInputRootElement"] > div,
+    [data-testid="stForm"] [data-testid="stTextInputRootElement"] button {
+        background: transparent !important;
+    }
+    div[data-testid="stElementContainer"]:has(> div[data-testid="stFormSubmitButton"]),
+    div[data-testid="stFormSubmitButton"] { width: 100% !important; }
+    __W__ div[data-testid="stElementContainer"]:has(> div[data-testid="stButton"]) {
+        width: 100% !important;
+    }
+    __W__ div[data-testid="stButton"] {
+        display: flex !important; justify-content: center !important; width: 100% !important;
+    }
+
+    div[data-testid="stElementContainer"]:has(div[data-testid="stFormSubmitButton"]) { width: 100% !important; }
+    div:has(> div[data-testid="stFormSubmitButton"]) { width: 100% !important; }
+    div[data-testid="stFormSubmitButton"] > button,
+    div[data-testid="stFormSubmitButton"] button { width: 100% !important; }
+    div[data-testid="stFormSubmitButton"] button,
+    __W__ [data-testid="stButton"] button { font-family: 'Inter', 'Segoe UI', sans-serif !important; }
+
+    .lp-top {
+        position: absolute; z-index: 3; top: 30px; left: 52px;
+        color: #a9c6f3; font-size: 11.5px; font-weight: 600; letter-spacing: 2px;
+        display: flex; align-items: center; gap: 10px;
+    }
+    .lp-top i { width: 22px; height: 2px; background: #f28c28; display: inline-block; }
+    .lp-feats {
+        position: absolute; z-index: 3; left: 52px; bottom: 30px; right: 60px;
+        display: flex; flex-wrap: wrap; gap: 10px;
+    }
+    .lp-feats span {
+        color: #e4eeff; font-size: 12.5px; font-weight: 500; white-space: nowrap;
+        padding: 7px 12px; border-radius: 999px;
+        background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.18);
+        backdrop-filter: blur(2px);
+    }
+    .lp-feats span:before { content: ""; display: inline-block; width: 6px; height: 6px;
+        border-radius: 50%; background: #6fb1ff; margin-right: 8px; vertical-align: 1px; }
+
+    .login-badges {
+        display: flex; justify-content: center; gap: 22px;
+        margin-top: 10px; padding-top: 16px; border-top: 1px solid #e1e8f4;
+    }
+    .lb { display: flex; align-items: center; gap: 9px; text-align: left; }
+    .lb img { width: 34px; height: 34px; padding: 7px; box-sizing: border-box;
+        background: #e6eefb; border-radius: 50%; }
+    .lb b { display: block; color: #1b2a4a; font-size: 12.5px; font-weight: 700; line-height: 1.2; }
+    .lb small { color: #66748f; font-size: 11px; }
+    .login-foot { text-align: center; color: #7a87a1; font-size: 11.5px; margin-top: 4px; }
+
+    /* Shorter screens: compact everything so no scrolling is needed */
+    @media (max-height: 800px) {
+        .block-container { padding-top: 6px !important; }
+        :root { --card-h: clamp(480px, calc(100vh - 56px), 720px); }
+        .lp-icon { width: 140px; height: 140px; margin-bottom: 18px; }
+        .lp-title { font-size: 30px; }
+        .login-emblem { height: 56px !important; margin-bottom: 8px !important; }
+        .login-title { font-size: 25px !important; }
+        .login-sub { font-size: 13.5px !important; }
+        __W__ div[data-testid="stVerticalBlock"] { gap: .6rem !important; }
+        [data-testid="stForm"] [data-testid="stTextInputRootElement"] { height: 44px !important; }
+        [data-testid="stForm"] input { height: 42px !important; }
+        div[data-testid="stFormSubmitButton"] button { height: 44px !important; min-height: 44px !important; }
+        .login-foot { display: none; }
+    }
+    @media (max-height: 660px) {
+        .login-badges, .lp-feats { display: none; }
+        .lp-icon { width: 110px; height: 110px; }
+        __W__ { padding-bottom: 50px !important; }
+    }
+    @media (max-height: 560px) {
+        html, body, [data-testid="stAppViewContainer"],
+        [data-testid="stMain"], section.main { overflow: auto !important; }
+    }
+
+    /* Small screens: stack panels */
+    @media (max-width: 720px) {
+        .block-container { padding: 1rem .6rem !important; }
+        .lp { height: auto; padding: 30px 0; border-radius: 20px 20px 0 0; }
+        .lp-curve { display: none; }
+        .lp-content { padding: 0 28px; }
+        .lp-icon { width: 120px; height: 120px; margin-left: 0; }
+        .lp-title { font-size: 25px; }
+        __W__ {
+            height: auto; min-height: 520px; padding: 26px 22px 90px !important;
+            border-radius: 0 0 20px 20px !important;
+        }
+    }
+    </style>
+    """
+    PANEL = (
+        ':is(__W__, '
+        'div[data-testid="stLayoutWrapper"]:has(> div[data-testid="stVerticalBlock"] '
+        '> div[data-testid="stElementContainer"] .login-right-marker))'
+    )
+    login_css = (
+        login_css
+        .replace("__W__", PANEL)
+        .replace("__CURVE__", CURVE_URI)
+        .replace("__SKYLINE__", SKYLINE_URI)
+        .replace("__USER__", USER_ICON)
+        .replace("__LOCK__", LOCK_ICON)
+        .replace("__USER_F__", USER_ICON_F)
+        .replace("__LOCK_F__", LOCK_ICON_F)
+        .replace("__W__", W_SEL)
+    )
+    st.markdown(login_css, unsafe_allow_html=True)
+
+    left_col, right_col = st.columns([0.95, 1.05], gap="small")
+
+    # ---------------- LEFT: branding ----------------
     with left_col:
         st.markdown(
-            """
-            <div class="login-brand">
-                <div class="brand-symbol">⌕</div>
-                <div class="brand-title">
-                    Missing Person<br>Identification System
-                </div>
-                <div class="brand-tagline">
-                    Together for a Safer Society
-                </div>
-            </div>
-            """,
+            '<section class="lp">'
+            '<div class="lp-curve"></div>'
+            '<div class="lp-top"><i></i>NATIONAL PUBLIC SAFETY PORTAL</div>'
+            '<div class="lp-content">'
+            f'<img class="lp-icon" src="{ICON_URI}" alt="">'
+            '<div class="lp-title">Missing Person<br>Identification System</div>'
+            '<div class="lp-bar"></div>'
+            '<div class="lp-tag">Together for a Safer Society</div>'
+            '</div>'
+            '<div class="lp-feats"><span>Face Recognition</span>'
+            '<span>Case Tracking</span><span>Instant Alerts</span></div>'
+            '</section>',
             unsafe_allow_html=True
         )
 
+    # ---------------- RIGHT: login form ----------------
     with right_col:
-        st.markdown(
-            """
-            <div class="login-emblem">🏛️</div>
-            <div class="login-heading">Admin / Officer Login</div>
-            <div class="login-subheading">
-                Secure Access for Authorized Personnel
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        with st.container(border=True):
+            st.markdown(
+                '<span class="login-right-marker"></span>'
+                '<div class="login-head">'
+                f'<img class="login-emblem" src="{emblem_src}" alt="Emblem">'
+                '<div class="login-title">Admin / Officer Login</div>'
+                '<div class="login-sub">Secure Access for Authorized Personnel</div>'
+                '</div>',
+                unsafe_allow_html=True
+            )
 
-        authenticator.login(location="main")
+            # Real authentication, password visibility toggle and sessions.
+            authenticator.login(location="main")
 
-        st.markdown(
-            """
-            <div style="text-align:center; color:#64748b;
-                        font-size:12px; margin-top:10px;">
-                Forgot your password? Contact your system administrator.
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+            if st.button("Forgot Password?", key="forgot_password_btn"):
+                st.session_state["show_forgot_help"] = True
+
+            if st.session_state.get("show_forgot_help"):
+                st.info(
+                    "Please contact your system administrator "
+                    "to reset your password."
+                )
+
+            st.markdown(
+                '<div class="login-badges">'
+                f'<div class="lb"><img src="{BADGE_LOCK}" alt=""><div><b>Encrypted</b><small>Secure session</small></div></div>'
+                f'<div class="lb"><img src="{BADGE_SHIELD}" alt=""><div><b>Role-based</b><small>Authorized access</small></div></div>'
+                f'<div class="lb"><img src="{BADGE_CLOCK}" alt=""><div><b>Audited</b><small>Activity logged</small></div></div>'
+                '</div>'
+                '<div class="login-foot">© 2026 Missing Person Identification System · Authorized use only</div>',
+                unsafe_allow_html=True
+            )
+
+    # Show "Username" / "Password" as in-field placeholders
+    # (the authenticator renders them as labels, which are hidden by the CSS).
+    components.html(
+        """
+        <script>
+        const doc = window.parent.document;
+        function setPlaceholders() {
+            doc.querySelectorAll('input[aria-label="Username"]')
+               .forEach(i => i.placeholder = 'Username');
+            doc.querySelectorAll('input[aria-label="Password"]')
+               .forEach(i => i.placeholder = 'Password');
+        }
+        setPlaceholders();
+        new MutationObserver(setPlaceholders)
+            .observe(doc.body, {childList: true, subtree: true});
+        </script>
+        """,
+        height=0
+    )
 
 
 # ============================================================
@@ -1011,11 +1382,67 @@ if st.session_state.get("authentication_status"):
 
             if city_counts:
 
-                map_object = folium.Map(
-                    location=[20.5937, 78.9629],
-                    zoom_start=5,
-                    tiles="CartoDB positron"
+                # India state outlines (optional file). They form the map
+                # itself, so no basemap tiles or API key are needed.
+                import json
+                from pathlib import Path
+
+                outline = None
+                outline_path = (
+                    Path(__file__).resolve().parent
+                    / "assets"
+                    / "india_states.geojson"
                 )
+                if outline_path.is_file():
+                    with open(outline_path, "r", encoding="utf-8") as f:
+                        outline = json.load(f)
+
+                show_streets = st.toggle(
+                    "Show street map background",
+                    value=False,
+                    key="home_show_streets",
+                    help="Adds OpenStreetMap behind the India outline."
+                ) if outline else True
+
+                INDIA_BOUNDS = [[6.5, 68.0], [35.8, 97.5]]
+
+                map_object = folium.Map(
+                    location=[22.5, 80.0],
+                    zoom_start=5,
+                    min_zoom=4,
+                    max_zoom=10,
+                    tiles="OpenStreetMap" if show_streets else None,
+                    min_lat=INDIA_BOUNDS[0][0] - 6,
+                    max_lat=INDIA_BOUNDS[1][0] + 6,
+                    min_lon=INDIA_BOUNDS[0][1] - 10,
+                    max_lon=INDIA_BOUNDS[1][1] + 10,
+                    max_bounds=True
+                )
+
+                # Background colour matching the app theme
+                map_object.get_root().header.add_child(
+                    folium.Element(
+                        f"<style>.leaflet-container {{ background: {BG} !important; }}</style>"
+                    )
+                )
+
+                if outline:
+                    folium.GeoJson(
+                        outline,
+                        name="India",
+                        style_function=lambda _f: {
+                            "color": "#4aa3ff" if DARK else "#1559a6",
+                            "weight": 1.4,
+                            "fillColor": (
+                                ("#1f3a5f" if DARK else "#cfe0f5")
+                                if not show_streets
+                                else "#2468b7"
+                            ),
+                            "fillOpacity": 0.9 if not show_streets else 0.10
+                        }
+                    ).add_to(map_object)
+
+                map_object.fit_bounds(INDIA_BOUNDS)
 
                 for city_name, data in city_counts.items():
 

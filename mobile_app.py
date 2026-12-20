@@ -1,376 +1,308 @@
-import os
-import uuid
-import json
-import tempfile
-from datetime import datetime, timezone
+"""
+Public portal entry file.
+
+Run with:   streamlit run mobile_app.py
+
+This file draws the shared look (theme, sidebar, page header) and then runs
+the selected page from the public_pages/ folder. Using st.navigation means the
+officers' pages/ folder is NOT exposed in this public app.
+"""
+
+from html import escape
 
 import streamlit as st
 
-from pages.helper import db_queries
-from pages.helper.data_models import PublicSubmissions
 
-from pages.helper.utils import (
-    image_obj_to_numpy,
-    extract_face_mesh_landmarks,
-    extract_unique_faces_from_video,
-)
-
-
-# --------------------------------------------------
-# PAGE CONFIGURATION
-# --------------------------------------------------
+# ============================================================
+# 1. PAGE CONFIGURATION (must be the first Streamlit call)
+# ============================================================
 
 st.set_page_config(
-    page_title="Public Submission",
-    initial_sidebar_state="collapsed"
+    page_title="Missing Person Portal",
+    page_icon="🔎",
+    layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-st.title("Report a Sighting")
-
-
-# --------------------------------------------------
-# HELPER FUNCTIONS
-# --------------------------------------------------
-
-def validate_submission(name, mobile, address):
-
-    errors = []
-
-    if not name.strip():
-        errors.append("Your Name is required.")
-
-    if not mobile.strip():
-        errors.append("Mobile Number is required.")
-
-    elif not mobile.strip().isdigit() or len(mobile.strip()) != 10:
-        errors.append("Mobile Number must be exactly 10 digits.")
-
-    if not address.strip():
-        errors.append("Location is required.")
-
-    return errors
-
-
-def save_public_submission(
-    sub_name,
-    mobile_number,
-    email,
-    address,
-    birth_marks,
-    landmarks,
-    sub_id=None
-):
-    """Create and save a timezone-aware public submission."""
-
-    details = PublicSubmissions(
-        id=sub_id or str(uuid.uuid4()),
-        submitted_by=sub_name.strip(),
-        location=address.strip(),
-        email=email.strip() or None,
-        face_mesh=json.dumps(landmarks),
-        mobile=mobile_number.strip(),
-        birth_marks=birth_marks.strip() or None,
-        status="NF",
-        submitted_on=datetime.now(timezone.utc)
-    )
-
-    return db_queries.new_public_case(details)
-
-
-# --------------------------------------------------
-# UPLOAD TYPE
-# --------------------------------------------------
-
-upload_mode = st.radio(
-    "Upload type",
-    options=["Image", "Video"],
-    horizontal=True,
-)
-
-
-image_col, form_col = st.columns(2)
-
-
-# --------------------------------------------------
-# IMAGE UPLOAD
-# --------------------------------------------------
-
-if upload_mode == "Image":
-
-    with image_col:
-
-        image_obj = st.file_uploader(
-            "Upload photo",
-            type=["jpg", "jpeg", "png"],
-            key="user_submission_img"
-        )
-
-        face_mesh = None
-        face_detected = False
-        unique_id = None
-
-        if image_obj:
-
-            unique_id = str(uuid.uuid4())
-
-            os.makedirs("./resources", exist_ok=True)
-
-            uploaded_file_path = f"./resources/{unique_id}.jpg"
-
-            try:
-
-                with st.spinner("Processing image..."):
-
-                    image_bytes = image_obj.getvalue()
-
-                    with open(uploaded_file_path, "wb") as f:
-                        f.write(image_bytes)
-
-                    image_obj.seek(0)
-
-                    st.image(image_obj, width=200)
-
-                    image_numpy = image_obj_to_numpy(image_obj)
-
-                    face_mesh = extract_face_mesh_landmarks(image_numpy)
-
-                    if face_mesh is None:
-
-                        st.error(
-                            "No face detected. Please upload "
-                            "an image with a clear face."
-                        )
-
-                        if os.path.exists(uploaded_file_path):
-                            os.remove(uploaded_file_path)
-
-                    else:
-
-                        face_detected = True
-
-                        st.success("Face detected successfully!")
-
-            except Exception as e:
-
-                st.error(f"Image processing error: {e}")
-
-                if os.path.exists(uploaded_file_path):
-                    os.remove(uploaded_file_path)
-
-
-    # --------------------------------------------------
-    # IMAGE SUBMISSION FORM
-    # --------------------------------------------------
-
-    if image_obj and face_detected:
-
-        with form_col.form(key="image_submission_form"):
-
-            sub_name = st.text_input("Your Name *")
-
-            mobile_number = st.text_input(
-                "Your Mobile Number * (10 digits)"
-            )
-
-            email = st.text_input("Your Email")
-
-            address = st.text_input(
-                "Location where person was seen *"
-            )
-
-            birth_marks = st.text_input(
-                "Birth Marks / Identifying Features"
-            )
-
-            submit_bt = st.form_submit_button("Submit")
-
-            if submit_bt:
-
-                errors = validate_submission(
-                    sub_name,
-                    mobile_number,
-                    address
-                )
-
-                if errors:
-
-                    for err in errors:
-                        st.error(err)
-
-                else:
-
-                    try:
-
-                        with st.spinner("Submitting your report..."):
-
-                            save_public_submission(
-                                sub_name=sub_name,
-                                mobile_number=mobile_number,
-                                email=email,
-                                address=address,
-                                birth_marks=birth_marks,
-                                landmarks=face_mesh,
-                                sub_id=unique_id
-                            )
-
-                        st.success(
-                            "Submission received successfully. Thank you!"
-                        )
-
-                    except Exception as e:
-
-                        st.error(
-                            f"Database submission failed: {e}"
-                        )
-
-
-# --------------------------------------------------
-# VIDEO UPLOAD
-# --------------------------------------------------
-
+if "dark_mode" not in st.session_state:
+    st.session_state["dark_mode"] = True
+
+
+# ============================================================
+# 2. THEME (same palette as Home.py)
+# ============================================================
+
+DARK = st.session_state["dark_mode"]
+
+if DARK:
+    BG = "#101a2a"
+    SIDEBAR = "#111d30"
+    CARD = "#1b2a40"
+    TEXT = "#f1f5fc"
+    MUTED = "#a5b4c8"
+    BORDER = "#30425c"
+    ACCENT = "#2468b7"
+    INPUT = "#182941"
+    DROP_BG = "#16243a"
+    OK_TEXT = "#27c985"
+    BAD_TEXT = "#ef6262"
+    WARN_TEXT = "#e0a526"
 else:
-
-    extracted_faces = []
-
-    with image_col:
-
-        video_obj = st.file_uploader(
-            "Upload video",
-            type=["mp4", "mov", "avi"],
-            key="user_submission_video"
-        )
-
-        if video_obj:
-
-            tmp_path = None
-
-            try:
-
-                with st.spinner("Extracting faces from video..."):
-
-                    suffix = "." + video_obj.name.rsplit(".", 1)[-1]
-
-                    with tempfile.NamedTemporaryFile(
-                        delete=False,
-                        suffix=suffix
-                    ) as tmp:
-
-                        tmp.write(video_obj.getvalue())
-                        tmp_path = tmp.name
-
-                    extracted_faces = extract_unique_faces_from_video(
-                        tmp_path
-                    )
-
-                if not extracted_faces:
-
-                    st.error(
-                        "No faces detected in the video.\n\n"
-                        "Please upload a video with clear front-facing "
-                        "views of the person's face."
-                    )
-
-                else:
-
-                    st.success(
-                        f"Found {len(extracted_faces)} unique face(s)."
-                    )
-
-                    st.caption("Detected faces:")
-
-                    thumb_cols = st.columns(
-                        min(len(extracted_faces), 4)
-                    )
-
-                    for idx, (_, frame_rgb) in enumerate(extracted_faces):
-
-                        thumb_cols[idx % 4].image(
-                            frame_rgb,
-                            width=100
-                        )
-
-            except Exception as e:
-
-                st.error(f"Video processing error: {e}")
-
-            finally:
-
-                if tmp_path and os.path.exists(tmp_path):
-                    os.unlink(tmp_path)
+    BG = "#f3f7fd"
+    SIDEBAR = "#ffffff"
+    CARD = "#ffffff"
+    TEXT = "#14243d"
+    MUTED = "#64748b"
+    BORDER = "#d7e2f1"
+    ACCENT = "#1559a6"
+    INPUT = "#ffffff"
+    DROP_BG = "#f7faff"
+    OK_TEXT = "#127a4d"
+    BAD_TEXT = "#c0392b"
+    WARN_TEXT = "#9a6b00"
 
 
-    # --------------------------------------------------
-    # VIDEO SUBMISSION FORM
-    # --------------------------------------------------
+# ============================================================
+# 3. CUSTOM CSS (shared by all public pages)
+# ============================================================
 
-    if extracted_faces:
+st.markdown(
+    f"""
+    <style>
 
-        with form_col.form(key="video_submission_form"):
+    #MainMenu {{ visibility: hidden; }}
+    footer {{ visibility: hidden; }}
 
-            sub_name = st.text_input("Your Name *")
+    [data-testid="stAppViewContainer"] {{ background: {BG}; color: {TEXT}; }}
+    [data-testid="stHeader"] {{ background: transparent; }}
 
-            mobile_number = st.text_input(
-                "Your Mobile Number * (10 digits)"
-            )
+    [data-testid="stSidebar"] {{
+        background: {SIDEBAR};
+        border-right: 1px solid {BORDER};
+    }}
 
-            email = st.text_input("Your Email")
+    [data-testid="stSidebarNav"] {{ display: none !important; }}
+    [data-testid="stSidebar"] * {{ color: {TEXT}; }}
 
-            address = st.text_input(
-                "Location where person was seen *"
-            )
+    .block-container {{
+        max-width: 1500px;
+        padding-top: 2rem;
+        padding-bottom: 2rem;
+    }}
 
-            birth_marks = st.text_input(
-                "Birth Marks / Identifying Features"
-            )
+    h1, h2, h3, h4, p, label {{ color: {TEXT}; }}
 
-            submit_bt = st.form_submit_button(
-                f"Submit {len(extracted_faces)} face(s)"
-            )
+    /* ---------- Header ---------- */
 
-            if submit_bt:
+    .page-title {{
+        font-size: 34px; font-weight: 800; color: {TEXT};
+        line-height: 1.2; margin: 0 0 4px 0;
+    }}
+    .page-subtitle {{ color: {MUTED}; font-size: 15px; margin-bottom: 22px; }}
+    .role-pill {{
+        float: right; background: {CARD}; border: 1px solid {BORDER};
+        border-radius: 999px; padding: 6px 16px;
+        font-size: 14px; font-weight: 600; color: {TEXT};
+    }}
 
-                errors = validate_submission(
-                    sub_name,
-                    mobile_number,
-                    address
-                )
+    /* ---------- Cards ---------- */
 
-                if errors:
+    [data-testid="stVerticalBlockBorderWrapper"] {{
+        background: {CARD}; border: 1px solid {BORDER};
+        border-radius: 14px; box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+    }}
+    .card-title {{ font-size: 17px; font-weight: 700; color: {TEXT}; margin-bottom: 6px; }}
+    .muted {{ color: {MUTED}; font-size: 14px; }}
 
-                    for err in errors:
-                        st.error(err)
+    [data-testid="stForm"] {{
+        border: none !important; padding: 0 !important; background: transparent !important;
+    }}
 
-                else:
+    /* ---------- Stat tiles ---------- */
 
-                    count = 0
+    .stat-tile {{
+        background: {CARD}; border: 1px solid {BORDER}; border-radius: 14px;
+        padding: 16px 20px; box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+    }}
+    .stat-label {{ color: {MUTED}; font-size: 14px; font-weight: 600; }}
+    .stat-value {{ color: {TEXT}; font-size: 30px; font-weight: 750; }}
 
-                    try:
+    /* ---------- Status badges + info rows ---------- */
 
-                        with st.spinner("Submitting reports..."):
+    .badge {{
+        display: inline-block; border-radius: 999px; padding: 3px 12px;
+        font-size: 12px; font-weight: 700; margin-left: 10px; vertical-align: middle;
+    }}
+    .badge-found {{ background: rgba(34,184,117,0.16); color: {OK_TEXT}; }}
+    .badge-pending {{ background: rgba(240,176,48,0.16); color: {WARN_TEXT}; }}
 
-                            for landmarks, _ in extracted_faces:
+    .case-name {{ font-size: 19px; font-weight: 750; color: {TEXT}; line-height: 1.3; margin-bottom: 6px; }}
+    .info-row {{
+        display: flex; gap: 8px; padding: 4px 0; font-size: 14px;
+        color: {TEXT}; border-bottom: 1px solid {BORDER};
+    }}
+    .info-row:last-child {{ border-bottom: none; }}
+    .info-label {{ color: {MUTED}; min-width: 96px; font-weight: 600; }}
 
-                                save_public_submission(
-                                    sub_name=sub_name,
-                                    mobile_number=mobile_number,
-                                    email=email,
-                                    address=address,
-                                    birth_marks=birth_marks,
-                                    landmarks=landmarks
-                                )
+    .data-table {{ width: 100%; border-collapse: collapse; font-size: 14px; }}
+    .data-table th {{
+        text-align: left; color: {MUTED}; font-weight: 600;
+        padding: 8px 10px; border-bottom: 1px solid {BORDER};
+    }}
+    .data-table td {{ padding: 8px 10px; border-bottom: 1px solid {BORDER}; color: {TEXT}; }}
+    .data-table .badge {{ margin-left: 0; }}
 
-                                count += 1
+    /* ---------- Notices ---------- */
 
-                        st.success(
-                            f"{count} submission(s) received successfully. "
-                            "Thank you!"
-                        )
+    .notice {{ border-radius: 8px; padding: 10px 14px; font-size: 14px; font-weight: 600; margin-top: 10px; }}
+    .notice-ok {{ background: rgba(34,184,117,0.16); color: {OK_TEXT}; }}
+    .notice-warn {{ background: rgba(240,176,48,0.16); color: {WARN_TEXT}; }}
+    .notice-bad {{ background: rgba(239,98,98,0.16); color: {BAD_TEXT}; }}
 
-                    except Exception as e:
+    .step {{ display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; font-size: 14px; }}
+    .step-num {{
+        width: 22px; height: 22px; border-radius: 50%; background: {ACCENT}; color: #fff;
+        text-align: center; font-weight: 700; font-size: 12px; line-height: 22px; flex-shrink: 0;
+    }}
 
-                        st.error(
-                            f"Submission failed after {count} "
-                            f"successful record(s): {e}"
-                        )
+    /* ---------- Upload zone ---------- */
+
+    [data-testid="stFileUploader"] section {{
+        background: {DROP_BG}; border: 2px dashed {BORDER};
+        border-radius: 12px; padding: 24px 16px;
+    }}
+    [data-testid="stFileUploader"] section:hover {{ border-color: {ACCENT}; }}
+    [data-testid="stFileUploader"] small {{ color: {MUTED}; }}
+    [data-testid="stFileUploader"] button {{
+        background: {ACCENT}; color: #fff !important; border: none;
+        border-radius: 8px; font-weight: 600;
+    }}
+
+    /* ---------- Inputs ---------- */
+
+    [data-testid="stTextInput"] input,
+    [data-testid="stNumberInput"] input,
+    [data-testid="stDateInput"] input,
+    [data-testid="stTextArea"] textarea,
+    [data-baseweb="select"] > div {{
+        background: {INPUT}; color: {TEXT};
+        border-color: {BORDER}; border-radius: 8px;
+    }}
+    [data-testid="stTextInput"] input:focus,
+    [data-testid="stTextArea"] textarea:focus {{
+        border-color: {ACCENT}; box-shadow: 0 0 0 1px {ACCENT};
+    }}
+    [data-testid="stWidgetLabel"] p {{ font-weight: 600; font-size: 14px; }}
+
+    [data-testid="stExpander"] {{
+        background: {INPUT}; border: 1px solid {BORDER}; border-radius: 10px;
+    }}
+
+    /* ---------- Buttons and links ---------- */
+
+    [data-testid="stButton"] button,
+    [data-testid="stFormSubmitButton"] button,
+    [data-testid="stDownloadButton"] button,
+    [data-testid="stLinkButton"] a {{
+        background: {ACCENT}; color: #fff !important; border: none;
+        border-radius: 8px; font-weight: 600; padding: 0.55rem 1rem;
+    }}
+    [data-testid="stButton"] button:hover,
+    [data-testid="stFormSubmitButton"] button:hover,
+    [data-testid="stLinkButton"] a:hover {{ filter: brightness(1.12); }}
+    [data-testid="stButton"] button:disabled {{ opacity: 0.45; }}
+
+    /* Page links in the main area look like buttons */
+    [data-testid="stMain"] [data-testid="stPageLink-NavLink"] {{
+        background: {ACCENT}; border-radius: 8px; justify-content: center;
+        padding: 0.55rem 1rem;
+    }}
+    [data-testid="stMain"] [data-testid="stPageLink-NavLink"] p {{
+        color: #fff !important; font-weight: 600;
+    }}
+    [data-testid="stMain"] [data-testid="stPageLink-NavLink"]:hover {{ filter: brightness(1.12); }}
+
+    hr {{ border-color: {BORDER}; }}
+
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
+# ============================================================
+# 4. PAGES (files live in the public_pages/ folder)
+# ============================================================
+
+pages = [
+    st.Page("public_pages/home.py", title="Home", icon="🏠", default=True),
+    st.Page("public_pages/all_cases.py", title="All Cases", icon="📋"),
+    st.Page("public_pages/report_sighting.py", title="Report Sighting", icon="📝"),
+    st.Page("public_pages/help.py", title="Help", icon="❓"),
+]
+
+try:
+    nav = st.navigation(pages, position="hidden")
+except TypeError:  # older Streamlit: default nav is hidden by the CSS above
+    nav = st.navigation(pages)
+
+
+# ============================================================
+# 5. SIDEBAR
+# ============================================================
+
+with st.sidebar:
+
+    st.markdown("## 🔎 Missing Person Management System")
+
+    st.divider()
+
+    st.markdown("### Navigation")
+
+    st.page_link("public_pages/home.py", label="Home", icon="🏠")
+    st.page_link("public_pages/all_cases.py", label="All Cases", icon="📋")
+    st.page_link("public_pages/report_sighting.py", label="Report Sighting", icon="📝")
+    st.page_link("public_pages/help.py", label="Help", icon="❓")
+
+    st.divider()
+
+    st.markdown("### Appearance")
+
+    st.toggle("Dark Mode", key="dark_mode")
+
+    st.caption("Switch between light and dark appearance.")
+
+
+# ============================================================
+# 6. PAGE HEADER + RUN THE SELECTED PAGE
+# ============================================================
+
+HEADERS = {
+    "Home": (
+        "Welcome to the Missing Person Portal",
+        "Browse registered cases or report a sighting. Every report is reviewed by an officer.",
+    ),
+    "All Cases": (
+        "View Registered Cases",
+        "Cases registered by officers. Pending cases are still being searched for.",
+    ),
+    "Report Sighting": (
+        "Report a Sighting",
+        "Upload a photo or video of the person you saw and tell us where.",
+    ),
+    "Help": (
+        "Help",
+        "How to use the portal and what to do in an emergency",
+    ),
+}
+
+title, subtitle = HEADERS.get(nav.title, (nav.title, ""))
+
+st.markdown(
+    '<span class="role-pill">🌐 Public Portal</span>'
+    f'<div class="page-title">{escape(title)}</div>'
+    f'<div class="page-subtitle">{escape(subtitle)}</div>',
+    unsafe_allow_html=True,
+)
+
+nav.run()
